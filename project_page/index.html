@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editing Images by Thinking on a Scratchpad</title>
+<meta name="claude:search" content="Project page: image editing by reasoning with geometric primitives in Blender code, rendered as position-color-coded wireframes that condition a diffusion model.">
+<meta name="color-scheme" content="light only">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Lato:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light only;
+    --ink: #221d2b;
+    --muted: #5e5668;
+    --rule: rgba(80,50,120,.14);
+    --card: rgba(255,255,255,.72);
+    --purple: rgb(118,56,172);
+    --amber: rgb(214,150,40);
+    --x: rgb(217,20,20);
+    --y: rgb(13,145,26);
+    --d: rgb(15,48,224);
+    --green: rgb(22,100,45);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: "Lato", system-ui, sans-serif;
+    font-size: 18px;
+    line-height: 1.6;
+    background:
+      radial-gradient(1200px 800px at 8% 0%, #efe4fb 0%, transparent 60%),
+      radial-gradient(1000px 760px at 100% 30%, #fff1d2 0%, transparent 60%),
+      radial-gradient(1100px 900px at 15% 100%, #fbeedd 0%, transparent 60%),
+      radial-gradient(900px 700px at 90% 100%, #ece0fa 0%, transparent 60%),
+      #fdfaf6;
+    background-attachment: fixed;
+  }
+  #bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+  main { position: relative; z-index: 1; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 22px; }
+
+  header.wrap { padding-top: 96px; padding-bottom: 30px; text-align: center; }
+  h1 {
+    font-family: "Alegreya", Georgia, serif; font-weight: 700;
+    font-size: clamp(34px, 6vw, 60px); line-height: 1.08;
+    margin: 0 auto 24px; max-width: 880px; text-wrap: balance;
+  }
+  h1 em { font-weight: 500; color: var(--purple); }
+  .authors { font-family: "Alegreya", Georgia, serif; font-size: 22px;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 36px; }
+  .authors sup { font-size: 13px; color: var(--muted); }
+  .authors a, .bar a { color: inherit; text-decoration: underline; text-decoration-color: rgba(116,54,168,.35); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .authors a:hover, .bar a:hover { color: var(--purple); text-decoration-color: currentColor; }
+  /* bar with title and authors, shown once the page title has scrolled away */
+  .bar { position: fixed; inset: 0 0 auto; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 4px 28px; min-height: 48px; padding: 8px 28px;
+    background: rgba(255,255,255,.75); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid var(--rule);
+    font-family: "Alegreya", Georgia, serif; font-size: 18px; line-height: 1.25; visibility: hidden; opacity: 0; transform: translateY(-100%); transition: transform .3s, opacity .3s, visibility .3s; }
+  .bar.show { visibility: visible; opacity: 1; transform: none; }
+  .bt { font-weight: 700; } .bt em { font-weight: 500; color: var(--purple); }
+  .ba { display: flex; gap: 24px; white-space: nowrap; }
+  html { scroll-padding-top: 64px; }
+  .affil { color: var(--muted); font-size: 15px; margin-top: 4px; }
+  .affil sup { font-size: 11px; }
+  .links { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 999px;
+    border: 1px solid var(--rule); background: var(--card); color: var(--muted); font-size: 15px; }
+  .btn svg { width: 16px; height: 16px; }
+  a.btn.on { color: var(--purple); border-color: rgba(118,56,172,.45); text-decoration: none; font-weight: 700; transition: background .2s, border-color .2s; }
+  a.btn.on:hover { background: rgba(118,56,172,.08); border-color: var(--purple); }
+  a.btn.on:focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
+
+  section.wrap { padding-top: 110px; padding-bottom: 24px; }
+  h2 {
+    font-family: "Alegreya", Georgia, serif; font-weight: 700;
+    font-size: clamp(27px, 4vw, 38px); line-height: 1.15; margin: 0 0 22px; text-wrap: balance;
+  }
+  ul.pts { list-style: none; margin: 0 0 22px; padding: 0; }
+  ul.pts > li { position: relative; padding-left: 26px; margin: 8px 0; }
+  ul.pts > li::before {
+    content: ""; position: absolute; left: 2px; top: .52em;
+    width: 9px; height: 9px; border: 2px solid var(--purple); transform: rotate(45deg);
+  }
+  ul.pts > li.key::before { border-color: var(--green); background: var(--green); }
+  .key strong { color: var(--green); }
+  .wire { font-family: "Alegreya", serif; font-style: italic; font-size: 1.1em; }
+
+  .eq { font-family: "Alegreya", Georgia, serif; font-size: 21px; margin: 8px 0 2px; line-height: 2; }
+  .eq i { font-style: italic; }
+  .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 3px; line-height: 1.15; }
+  .frac > span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 4px 2px; }
+  .frac > span:last-child { padding: 2px 4px 0; }
+  .xx { color: var(--x); } .yy { color: var(--y); } .dd { color: var(--d); } .cc { color: var(--purple); font-weight: 700; }
+
+  figure { margin: 30px 0 0; }
+  .media { background: #fff; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--rule); box-shadow: 0 14px 40px rgba(90,50,140,.13); }
+  .media video { display: block; width: 100%; height: auto; }
+
+  /* ---- scroll-driven motivation ---- */
+  .scrolly { height: 300vh; position: relative; } /* 100vh + 40vh of scrolling per step; smaller = more sensitive */
+  .stage { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2.2vh; --s: min(230px, 18vh); }
+  .intro { font-family: "Alegreya", Georgia, serif; font-weight: 700; font-size: clamp(24px, 3.4vw, 38px); line-height: 1.2; text-align: center; margin: 0; max-width: 24em; text-wrap: balance;
+    transition: transform .7s cubic-bezier(.2,.7,.2,1); }
+  .stage.s0 .intro { transform: translateY(2vh) scale(1.12); }
+  .rv { opacity: 0; transform: translateY(16px); transition: opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1); }
+  .rv.on { opacity: 1; transform: none; }
+  .lack { font-size: clamp(17px, 1.9vw, 22px); line-height: 1.4; text-align: center; color: #7d1515; font-weight: 700; max-width: 40em;
+    border: 2px solid rgba(125,21,21,.55); background: rgba(176,28,28,.07); border-radius: 12px; padding: 12px 22px; transform: scale(.94); }
+  .lack.on { transform: scale(1); }
+  .cols { display: grid; grid-template-columns: repeat(2, calc(var(--s) * 2 + 14px)); column-gap: 4vw; justify-content: center; }
+  .col { display: grid; grid-template-rows: subgrid; grid-row: span 3; }
+  .nuance { margin: 0 0 1vh; color: var(--purple); font-family: "Alegreya", Georgia, serif; font-weight: 700; font-size: clamp(19px, 1.9vw, 23px); line-height: 1.2; text-align: center; min-height: 2.4em; display: flex; align-items: flex-end; justify-content: center; }
+  .prompt { margin: 0 0 1.2vh; font-style: italic; font-size: clamp(13px, 1.25vw, 15.5px); line-height: 1.35; text-align: center; min-height: 1.4em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+  .cell { margin: 0; text-align: center; }
+  .cell img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+  .cell img.ph { border-radius: 8px; box-shadow: 0 8px 22px rgba(90,50,140,.16); }
+  .cell img.ok { outline: 3px solid #5a9e4b; outline-offset: -3px; }
+  .cell img.bad { outline: 3px solid #b01c1c; outline-offset: -3px; }
+  .cell figcaption { font-family: "Alegreya", Georgia, serif; font-size: 17px; line-height: 1.2; margin-top: 4px; }
+  .mk { font-style: normal; font-weight: 700; } .mk.good { color: var(--green); } .mk.nope { color: #b01c1c; }
+  .idea { color: var(--green); font-weight: 700; font-size: clamp(17px, 1.9vw, 22px); line-height: 1.4; text-align: center; max-width: 38em; margin: 0; }
+  .idea i { font-family: "Alegreya", serif; font-size: 1.1em; }
+  .wf { filter: url(#white2alpha); }
+  .cell img.framed { border: 2px solid rgba(34,29,43,.55); border-radius: 8px; }
+  .warn { font-size: clamp(17px, 1.9vw, 22px); line-height: 1.4; text-align: center; color: #7d1515; font-weight: 700;
+    border: 2px solid rgba(125,21,21,.55); background: rgba(176,28,28,.07); border-radius: 12px; padding: 12px 22px; margin: 8px auto 22px; max-width: 40em; }
+  .amb { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px 14px; margin: 0 0 30px; }
+  .amb .span2 { width: calc(200% + 14px); color: #7d1515; }
+  .amb .prompt { grid-column: 1 / -1; min-height: 0; margin-top: 4px; }
+  .amb .cell figcaption { margin-top: 4px; }
+  /* ---- scroll reveal for later sections ---- */
+  .js .sr { opacity: 0; transform: translateY(22px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0s); }
+  .js .sr.in { opacity: 1; transform: none; }
+  .js h2.sr { transform: translateY(14px); }
+  .js .warn.sr { transform: scale(.94); }
+  .js .warn.sr.in { transform: none; }
+  .js .amb .cell.sr, .js figure.sr { transform: translateY(26px) scale(.985); }
+  .js .amb .cell.sr.in, .js figure.sr.in { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .js .sr { opacity: 1; transform: none; transition: none; } }
+  /* ---- qualitative example gallery ---- */
+  .wrap.wide { max-width: 1180px; }
+  .gallery { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 32px; align-items: start; margin-top: 30px; }
+  .qgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 10px; }
+  .qb { align-self: start; padding: 0; border: 0; background: none; cursor: pointer; font: 13px/1.25 "Lato", sans-serif; color: var(--muted); text-align: center; }
+  .qb img { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 8px; margin-bottom: 4px; box-shadow: 0 3px 10px rgba(90,50,140,.14); transition: transform .2s; }
+  .qb:hover img { transform: translateY(-2px); }
+  .qb[aria-pressed="true"] { color: var(--purple); font-weight: 700; }
+  .qb[aria-pressed="true"] img { box-shadow: 0 0 0 3px var(--purple); }
+  .qb:focus-visible { outline: none; } .qb:focus-visible img { outline: 3px solid var(--ink); outline-offset: 4px; }
+  .qframes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .qf { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #fff; border: 1px solid var(--rule); box-shadow: 0 10px 28px rgba(90,50,140,.13); }
+  .qf video, .cell .qf img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* ---- "keep scrolling" hint in the pinned sections; click to auto-scroll that section ---- */
+  .hint { position: absolute; left: 50%; bottom: 20px; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 11px 24px 11px 18px; border: 1px solid rgba(116,54,168,.25); border-radius: 999px; white-space: nowrap;
+    background: rgba(255,255,255,.55); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); color: var(--purple); font: 700 18px/1.2 "Lato", sans-serif; cursor: pointer; box-shadow: 0 6px 20px rgba(90,50,140,.14);
+    opacity: 0; visibility: hidden; transform: translate(-50%, 10px); transition: opacity .35s, transform .35s, visibility .35s, border-color .2s; }
+  .hint.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+  .hint:hover { border-color: var(--purple); } .hint:focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
+  .hint small { font-size: 16px; font-weight: 400; color: var(--muted); }
+  .hint svg { width: 24px; height: 28px; flex: none; } .hint .arr { animation: arr 1.4s ease-in-out infinite; }
+  .hint .sq, .hint.auto .arr { display: none; } .hint.auto .sq { display: inline; }
+  .hint.land { position: fixed; } .lead .hint { opacity: 0; visibility: hidden; } /* .lead: the opening steps play by themselves */
+  @keyframes arr { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(4px); } }
+  @media (max-width: 820px), (max-height: 620px) { .hint:not(.land) { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } .hint .arr { animation: none; } .hint { transition: none; } }
+  /* ---- training dataset cards ---- */
+  .dsets { display: grid; gap: 44px; margin-top: 30px; }
+  .dcard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 18px 18px 12px; border: 1px solid var(--rule); border-radius: 16px; background: var(--card); box-shadow: 0 10px 30px rgba(90,50,140,.08); }
+  .dcard .qf { box-shadow: none; }
+  .dset p { margin: 14px auto 0; max-width: 40em; text-align: center; text-wrap: balance; }
+  .dset p b { color: var(--purple); }
+  .qgen { opacity: 0; } .qgen.on { opacity: 1; transition: opacity .6s ease; }
+  .qpause { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; padding: 7px; border: 0; border-radius: 50%; background: rgba(34,29,43,.08); color: var(--ink); cursor: pointer; }
+  .qpause:hover { background: rgba(34,29,43,.18); } .qpause svg { display: block; }
+  .qpause .pl, .qpause.off .pa { display: none; } .qpause.off .pl { display: inline; }
+  .qprompt { font-style: italic; text-align: center; margin: 16px auto 0; max-width: 36em; min-height: 4.8em; text-wrap: balance; }
+  /* ---- scroll-driven method figure ---- */
+  #method { height: 260vh; }
+  .mstage { display: grid; grid-template-columns: minmax(250px, 420px) minmax(0, 49%); justify-content: center; align-content: center; align-items: center; gap: 0 clamp(24px, 3.5vw, 56px); max-width: 1240px; margin: 0 auto; padding: 0 28px; }
+  .mtext .pts { margin: 0; }
+  .mtext .pts > li { margin: 14px 0; line-height: 1.45; }
+  .mtext .pts > li::before { transition: background .4s; }
+  .mtext .pts > li.cur::before { background: var(--purple); }
+  .amber { color: #9a6a08; } .pur { color: var(--purple); }
+  .mstack, .mfigp { display: none; }
+  .mfig { width: 100%; height: auto; max-height: 72vh; font-family: "Alegreya", Georgia, serif; font-size: 18px; fill: var(--ink); }
+  .mfig .pr { font-family: "Lato", sans-serif; font-style: italic; font-size: 23px; }
+  .mfig .b { font-weight: 700; } .mfig .i { font-style: italic; } .mfig .sm { font-size: 16px; font-style: italic; }
+  .mfig .sym { font-size: 19px; } .mfig .big { font-size: 21px; }
+  .mfig .ln { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .6s ease .1s; }
+  .mfig .hd { opacity: 0; transition: opacity .2s ease .55s; }
+  /* within a step, parts of the figure appear one after the other */
+  .mfig .l1.on { transition-delay: .7s; } .mfig .l1.on .ln { transition-delay: .8s; } .mfig .l1.on .hd { transition-delay: 1.25s; }
+  .mfig .l2.on { transition-delay: 1.5s; } .mfig .l2.on .ln { transition-delay: 1.6s; } .mfig .l2.on .hd { transition-delay: 2.05s; }
+  .mfig .rv.dit { opacity: 1; transform: translateX(101.3px); } .mfig .rv.dit.on { transform: none; } /* centered until the LoRA label appears */
+  .mfig .rv.lora { transform: none; } .mfig .lora.on { transition-delay: .35s; }
+  .mfig .on .ln { stroke-dashoffset: 0; } .mfig .on .hd { opacity: 1; }
+  .stage { padding-top: 48px; } /* room for the bar */
+  @media (max-height: 780px) { /* short laptop screens: compact text, wider columns, so the first section fits below the bar */
+    .stage { gap: 1.6vh; --s: min(150px, calc((100vh - 360px) / 2.1)); }
+    .intro { font-size: 28px; }
+    .lack, .idea { font-size: 17px; max-width: 60em; } .lack { padding: 7px 18px; }
+    .cols { grid-template-columns: repeat(2, max(300px, calc(var(--s) * 2 + 14px))); }
+    .col .grid { grid-template-columns: repeat(2, var(--s)); justify-content: center; gap: 6px 14px; }
+    .nuance { font-size: 19px; min-height: 1.2em; margin-bottom: 3px; } .col .prompt { font-size: 13px; margin-bottom: 6px; }
+    .col .cell figcaption { font-size: 15px; margin-top: 2px; }
+  }
+  @media (max-width: 820px), (max-height: 620px) {
+    .stage { padding-top: 0; }
+    .cols .col .grid { grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+    .scrolly { height: auto; padding: 70px 0 20px; }
+    .stage { position: static; height: auto; gap: 34px; --s: min(42vw, 200px); }
+    .stage.s0 .intro { transform: none; }
+    .amb { grid-template-columns: 1fr 1fr; }
+    .cols { display: flex; flex-direction: column; gap: 44px; align-items: center; }
+    .col { display: block; width: calc(var(--s) * 2 + 14px); }
+    .lack { transform: none; }
+    .gallery { grid-template-columns: 1fr; gap: 22px; }
+    .qpanel { order: -1; }
+    .qframes { gap: 10px; }
+    .dcard { gap: 8px; padding: 10px 10px 8px; } .dcard figcaption { font-size: 14px; white-space: nowrap; }
+    .qprompt { min-height: 6.4em; margin-top: 10px; }
+    .qgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 8px; } .qb { font-size: 12px; white-space: nowrap; }
+    #method { height: auto; }
+    .mstage { display: block; max-width: 520px; padding: 0 22px; }
+    .mfig { display: none; }
+    .mtext .pts > li { margin: 0 0 34px; }
+    .mstack { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 14px 0 0 -26px; }
+    .mstack .cell { width: min(62vw, 240px); }
+    .mstack .prompt { margin: 0; font-size: 16px; }
+    .mbox { padding: 12px 18px; border-radius: 10px; text-align: center; font-family: "Alegreya", Georgia, serif; line-height: 1.3; }
+    .mbox.a { background: #fdf0cc; border: 1.5px solid #c9a136; } .mbox.p { background: #ddd2ef; border: 2px solid #4b2a8c; }
+  }
+  @media (max-width: 560px) {
+    .qframes { gap: 6px; } .qframes figcaption { font-size: 14px; white-space: nowrap; }
+    .qframes .qpause { width: 24px; height: 24px; padding: 5px; right: 4px; bottom: 4px; } .qframes .qpause::after { content: ""; position: absolute; inset: -10px; } /* small icon, finger-sized target */
+    .qframes .qf { border-radius: 8px; box-shadow: 0 5px 14px rgba(90,50,140,.13); }
+    .qprompt { min-height: 6.5em; font-size: 15.5px; }
+  }
+  /* phones: the method section is pinned too, with a compact figure and one point at a time */
+  @media (max-width: 820px) and (min-height: 480px) {
+    #method { height: 340vh; height: calc(100svh + 240vh); padding: 0; }
+    .mstage { position: sticky; height: 100vh; height: 100svh; max-width: 480px; padding: 64px 16px 10px; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 10px; }
+    .mtext, #method .hint { flex: none; } .mtext h2 { margin: 0 0 8px; font-size: 26px; }
+    .mtext .pts { display: grid; } .mtext .pts > li { grid-area: 1 / 1; margin: 0; font-size: 16px; line-height: 1.38; }
+    .mtext .pts > li:not(.cur) { opacity: 0; visibility: hidden; transition-duration: .2s; }
+    .mstack { display: none; }
+    .mfigp { display: block; flex: 0 1 auto; min-height: 0; max-height: none; font-size: 12.5px; }
+    .mfigp .pr { font-size: 15px; } .mfigp .sm { font-size: 12px; } .mfigp .big { font-size: 15.5px; } .mfigp .ln { stroke-width: 1.5; }
+    .mfigp .rv.dit { transform: translateY(8px); }
+    #method .hint { position: static; display: flex; align-self: center; padding: 6px 16px 6px 12px; font-size: 15px; transform: none; }
+    #method .hint small { font-size: 14px; } #method .hint svg { width: 18px; height: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .rv, .intro, .mfig .ln, .mfig .hd { transition: none !important; } }
+  pre.bib { margin: 0; padding: 18px 22px; border-radius: 12px; border: 1px solid var(--rule); background: var(--card);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; color: var(--muted); overflow-x: auto; }
+  .refs { list-style: none; counter-reset: ref; margin: 0; padding: 0; }
+  .refs li { counter-increment: ref; position: relative; padding-left: 34px; margin: 12px 0; }
+  .refs li::before { content: "[" counter(ref) "]"; position: absolute; left: 0; color: var(--purple); }
+  .refs a { white-space: nowrap; } .refs a, .cite { color: var(--purple); text-underline-offset: 3px; } .cite { text-decoration: none; }
+  footer.wrap { padding-top: 56px; padding-bottom: 64px; }
+
+  @media (max-width: 720px) {
+    .bar { flex-direction: column; justify-content: center; padding: 7px 16px; font-size: 15px; } .ba { gap: 18px; font-size: 14px; }
+    body { font-size: 16.5px; }
+    header.wrap { padding-top: 60px; }
+    section.wrap { padding-top: 72px; }
+    .authors { font-size: 19px; }
+    .eq { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="white2alpha" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -2 -2 -2 6 0"/></filter></svg>
+<canvas id="bg" aria-hidden="true"></canvas>
+<main>
+  <div class="bar" id="bar">
+    <span class="bt">Editing Images by Thinking on a <em>Scratchpad</em></span>
+    <span class="ba"><a href="https://va1bhavagrawal.github.io" target="_blank" rel="noopener">Vaibhav Agrawal</a><a href="https://genintel.de/" target="_blank" rel="noopener">Adam Kortylewski</a></span>
+  </div>
+
+  <header class="wrap">
+    <h1>Editing Images by Thinking on a <em>Scratchpad</em></h1>
+    <div class="authors">
+      <span><a href="https://va1bhavagrawal.github.io" target="_blank" rel="noopener">Vaibhav Agrawal</a><sup>1</sup></span>
+      <span><a href="https://genintel.de/" target="_blank" rel="noopener">Adam Kortylewski</a><sup>2</sup></span>
+    </div>
+    <div class="affil"><sup>1</sup>CISPA Helmholtz Center for Information Security &nbsp;·&nbsp; <sup>2</sup>University of Freiburg</div>
+    <div class="links">
+      <a class="btn on" href="paper.pdf" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>Paper</a>
+      <span class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg>Code · coming soon</span>
+      <span class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4H5v16h2"/><path d="M17 4h2v16h-2"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>BibTeX · coming soon</span>
+    </div>
+  </header>
+
+  <section class="scrolly" id="motivation">
+    <div class="stage wrap s0">
+      <p class="intro">Editing images needs reasoning about visual structure</p>
+      <div class="lack rv" data-s="3">Diffusion based editing models lack explicit mechanisms for spatial reasoning, hence fail to realize such edits</div>
+      <div class="cols">
+      <div class="col">
+        <p class="nuance rv" data-s="1">How should the gear assembly move?</p>
+        <p class="prompt rv" data-s="1">“Rotate the purple gear by 40 degrees counter clockwise”</p>
+        <div class="grid">
+          <figure class="cell rv" data-s="1"><img class="ph" src="figs/ex/gears_ref.jpg" alt="Reference"><figcaption>Reference</figcaption></figure>
+          <figure class="cell rv" data-s="3"><img class="ph bad" src="figs/ex/gears_base.jpg" alt="GPT Images 2 result"><figcaption>GPT Images 2 <i class="mk nope">✘</i></figcaption></figure>
+          <figure class="cell rv" data-s="4"><img class="wf" src="figs/ex/gears_prim.jpg" alt="Scratchpad"><figcaption>Scratchpad</figcaption></figure>
+          <figure class="cell rv" data-s="4"><img class="ph ok" src="figs/ex/gears_ours.jpg" alt="Our result"><figcaption><b>Ours</b> <i class="mk good">✔</i></figcaption></figure>
+        </div>
+      </div>
+      <div class="col">
+        <p class="nuance rv" data-s="2">How should the clock hands be arranged?</p>
+        <p class="prompt rv" data-s="2">“Show the time 5 hours 37 minutes 13 seconds”</p>
+        <div class="grid">
+          <figure class="cell rv" data-s="2"><img class="ph" src="figs/ex/clock_ref.jpg" alt="Reference"><figcaption>Reference</figcaption></figure>
+          <figure class="cell rv" data-s="3"><img class="ph bad" src="figs/ex/clock_base.jpg" alt="FLUX.2 [klein] result"><figcaption>FLUX.2 [klein] <i class="mk nope">✘</i></figcaption></figure>
+          <figure class="cell rv" data-s="4"><img class="wf" src="figs/ex/clock_prim.jpg" alt="Scratchpad"><figcaption>Scratchpad</figcaption></figure>
+          <figure class="cell rv" data-s="4"><img class="ph ok" src="figs/ex/clock_ours.jpg" alt="Our result"><figcaption><b>Ours</b> <i class="mk good">✔</i></figcaption></figure>
+        </div>
+      </div>
+      </div>
+      <p class="idea rv" data-s="4">We introduce <span class="wire">scratchpad</span>, a common interface between agentic spatial reasoning and a generative diffusion model</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Thinking on a scratchpad</h2>
+    <ul class="pts">
+      <li>Given the image and edit instruction, a coding agent reconstructs task-relevant visual structure in Blender code, using 2D/3D geometric primitives</li> 
+      <li>The agent then specifies the edit using geometric transformations to the primitives</li> 
+      <li>The primitive scene is rendered as a <span class="wire">scratchpad</span></li> 
+      <li>which spatially conditions a diffusion model</li>
+    </ul>
+    <figure><div class="media">
+      <video src="videos/agent_gears.mp4" poster="figs/poster_agent.jpg" controls muted playsinline preload="metadata" loop></video>
+    </div></figure>
+  </section>
+
+  <section class="wrap">
+    <h2>Editing requires spatial correspondence</h2>
+    <ul class="pts">
+      <li>Rendered primitives describe the scene geometry, but not the precise transformation between reference and target scenes</li>
+    </ul>
+    <div class="warn">Lack of this correspondence between the reference and target scenes leads to ambiguous generations</div>
+    <div class="amb">
+      <figure class="cell"><img class="ph" src="figs/ex/amb_ref.jpg" alt="Reference image: red Ferrari and green Lamborghini" loading="lazy"><figcaption>Reference</figcaption></figure>
+      <figure class="cell"><img class="wf framed" src="figs/ex/amb_geom.jpg" alt="Edited geometry as black wireframe boxes" loading="lazy"><figcaption>Edited geometry</figcaption></figure>
+      <figure class="cell"><img class="ph bad" src="figs/ex/amb_gen1.jpg" alt="Generation with the Ferrari in front" loading="lazy"><figcaption class="span2">Ambiguous generations <i class="mk nope">✘</i></figcaption></figure>
+      <figure class="cell"><img class="ph bad" src="figs/ex/amb_gen2.jpg" alt="Generation with the Lamborghini in front" loading="lazy"></figure>
+      <p class="prompt">“Move the red Ferrari in front, rotate it 30° counterclockwise. Move the Lamborghini to the back of the Ferrari and rotate it 150° clockwise.”</p>
+    </div>
+    <ul class="pts">
+      <li>Hence we color code the primitives according to their 3D positions in the reference scene.
+        <div class="eq" role="math" aria-label="c of q equals x q over W minus 1, y q over H minus 1, d q over d max">
+          <span class="cc"><i>c</i>(<i>q</i>)</span> = (
+          <span class="frac xx"><span><i>x</i><sub>q</sub></span><span><i>W</i> − 1</span></span>,
+          <span class="frac yy"><span><i>y</i><sub>q</sub></span><span><i>H</i> − 1</span></span>,
+          <span class="frac dd"><span><i>d</i><sub>q</sub></span><span><i>d</i><sub>max</sub></span></span> )
+        </div>
+      </li>
+      <li>Colors are preserved as primitives are transformed, encoding the precise transformation of each primitive</li>
+    </ul>
+    <figure><div class="media">
+      <video src="videos/color_coding.mp4" poster="figs/poster_color.jpg" controls muted playsinline preload="metadata" loop></video>
+    </div></figure>
+  </section>
+
+  <section class="scrolly" id="method" data-steps="4" data-pace="2300,1500,800,700">
+    <div class="stage mstage">
+      <div class="mtext">
+        <h2>Pipeline details</h2>
+        <ul class="pts">
+          <li class="rv" data-s="0">A <b class="amber">coding agent</b> reconstructs the task-relevant scene structure using geometric primitives, rendered as the “reference scratchpad”<div class="mstack"><p class="prompt">“Open the microwave door by 30 degrees more”</p><figure class="cell"><img class="ph" src="figs/method/ref.jpg" alt="Reference image" loading="lazy"><figcaption>Reference image</figcaption></figure><div class="mbox a">Blender code for <b>reference scene</b></div><figure class="cell"><img class="wf framed" src="figs/method/scratch_ref.jpg" alt="Reference scratchpad" loading="lazy"><figcaption>Reference scratchpad</figcaption></figure></div></li>
+          <li class="rv" data-s="1">The agent then edits the primitive scene, rendered as the “edited scratchpad”<div class="mstack"><div class="mbox a">Blender code for <b>edited scene</b></div><figure class="cell"><img class="wf framed" src="figs/method/scratch_edit.jpg" alt="Edited scratchpad" loading="lazy"><figcaption>Edited scratchpad</figcaption></figure></div></li>
+          <li class="rv" data-s="2">The reference and edited scratchpads are passed as image conditions to the <b class="pur">diffusion model</b>, along with the text prompt and reference image<div class="mstack"><figure class="cell"><img class="ph" src="figs/method/noisy.jpg" alt="Noisy generation" loading="lazy"><figcaption>Noisy generation</figcaption></figure><div class="mbox p">multi-modal Diffusion Transformer (fine-tuned with LoRA)</div><figure class="cell"><img class="ph ok" src="figs/method/edited.jpg" alt="Edited image" loading="lazy"><figcaption>Edited image</figcaption></figure></div></li>
+          <li class="rv" data-s="3">The <b class="pur">diffusion transformer</b> is finetuned using a LoRA on the attention layers</li>
+        </ul>
+      </div>
+        <svg class="mfig" viewBox="0 0 704 672" role="img" aria-label="Method overview. A coding agent writes Blender code for the reference scene and transforms it into the edited scene. Both are rendered as color-coded scratchpads, which condition a LoRA fine-tuned diffusion transformer together with the prompt and the reference image to generate the edited image.">
+          <g class="rv" data-s="0"><rect x="3" y="5" width="698" height="46" rx="9" fill="rgba(255,255,255,.75)" stroke="#a9a2b3" stroke-width="1.6"/><text x="352" y="36" text-anchor="middle" class="pr">“Open the microwave door by 30 degrees more”</text><image href="figs/method/ref.jpg" x="78" y="230" width="132" height="132" clip-path="inset(0 round 6px)"/><text x="144" y="382" text-anchor="middle" class="">Reference</text><text x="144" y="401" text-anchor="middle" class="">image</text><text x="144" y="422" text-anchor="middle" class="sym">(<tspan class="i">I</tspan>)</text></g>
+          <g class="rv l1" data-s="0"><path class="ln" pathLength="1" d="M144 227L144 128L211.0 128.0"/><polygon class="hd" points="222,128 211.0,133.5 211.0,122.5"/><path class="ln" pathLength="1" d="M182 51L182.0 115.0"/><polygon class="hd" points="182,126 176.5,115.0 187.5,115.0"/><text x="137" y="176" text-anchor="end" class="sm">coding agent</text><rect x="225" y="90" width="146" height="76" rx="8" fill="#fdf0cc" stroke="#c9a136" stroke-width="1.6"/><text x="298" y="112" text-anchor="middle" class="">Blender code</text><text x="298" y="132" text-anchor="middle" class="">for <tspan class="b">reference</tspan></text><text x="291" y="152" text-anchor="middle" class=""><tspan class="b">scene</tspan></text><image href="figs/method/blender.jpg" x="333" y="136" width="29" height="24"/></g>
+          <g class="rv" data-s="1"><path class="ln" pathLength="1" d="M371 128L543.0 128.0"/><polygon class="hd" points="554,128 543.0,133.5 543.0,122.5"/><path class="ln" pathLength="1" d="M458 51L458.0 115.0"/><polygon class="hd" points="458,126 452.5,115.0 463.5,115.0"/><text x="462" y="156" text-anchor="middle" class="">transformation</text><rect x="557" y="90" width="146" height="76" rx="8" fill="#fdf0cc" stroke="#c9a136" stroke-width="1.6"/><text x="630" y="112" text-anchor="middle" class="">Blender code</text><text x="630" y="132" text-anchor="middle" class="">for <tspan class="b">edited</tspan></text><text x="623" y="152" text-anchor="middle" class=""><tspan class="b">scene</tspan></text><image href="figs/method/blender.jpg" x="665" y="136" width="29" height="24"/></g>
+          <g class="rv l2" data-s="0"><path class="ln" pathLength="1" d="M298 166L298.0 216.0"/><polygon class="hd" points="298,227 292.5,216.0 303.5,216.0"/><text x="310" y="204" text-anchor="start" class="">render</text><image href="figs/method/scratch_ref.jpg" x="232" y="230" width="132" height="132" filter="url(#white2alpha)"/><rect x="232" y="230" width="132" height="132" rx="6" fill="none" stroke="rgba(34,29,43,.45)" stroke-width="1.2"/><text x="298" y="382" text-anchor="middle" class="">Reference</text><text x="298" y="401" text-anchor="middle" class=""><tspan class="i">scratchpad</tspan></text><text x="298" y="422" text-anchor="middle" class="sym">(<tspan class="i">S</tspan>)</text></g>
+          <g class="rv l1" data-s="1"><path class="ln" pathLength="1" d="M630 166L630.0 216.0"/><polygon class="hd" points="630,227 624.5,216.0 635.5,216.0"/><text x="642" y="204" text-anchor="start" class="">render</text><image href="figs/method/scratch_edit.jpg" x="564" y="230" width="132" height="132" filter="url(#white2alpha)"/><rect x="564" y="230" width="132" height="132" rx="6" fill="none" stroke="rgba(34,29,43,.45)" stroke-width="1.2"/><text x="630" y="382" text-anchor="middle" class="">Edited</text><text x="630" y="401" text-anchor="middle" class=""><tspan class="i">scratchpad</tspan></text><text x="630" y="422" text-anchor="middle" class="sym">(<tspan class="i">S′</tspan>)</text></g>
+          <g class="rv" data-s="2"><path class="ln" pathLength="1" d="M32 51L32.0 353.0"/><polygon class="hd" points="32,364 26.5,353.0 37.5,353.0"/><text x="34" y="382" text-anchor="middle" class="">Text</text><text x="34" y="401" text-anchor="middle" class="">prompt</text><text x="34" y="422" text-anchor="middle" class="sym">(<tspan class="i">u</tspan>)</text><image href="figs/method/noisy.jpg" x="410" y="230" width="132" height="132" clip-path="inset(0 round 6px)"/><text x="476" y="382" text-anchor="middle" class="">Noisy</text><text x="476" y="401" text-anchor="middle" class="">generation</text><text x="476" y="422" text-anchor="middle" class="sym">(<tspan class="i">x</tspan><tspan class="i" font-size="12" dy="4">t</tspan><tspan dy="-4">)</tspan></text><path class="ln" pathLength="1" d="M34 430L34.0 447.0"/><polygon class="hd" points="34,458 28.5,447.0 39.5,447.0"/><path class="ln" pathLength="1" d="M144 430L144.0 447.0"/><polygon class="hd" points="144,458 138.5,447.0 149.5,447.0"/><path class="ln" pathLength="1" d="M298 430L298.0 447.0"/><polygon class="hd" points="298,458 292.5,447.0 303.5,447.0"/><path class="ln" pathLength="1" d="M476 430L476.0 447.0"/><polygon class="hd" points="476,458 470.5,447.0 481.5,447.0"/><path class="ln" pathLength="1" d="M630 430L630.0 447.0"/><polygon class="hd" points="630,458 624.5,447.0 635.5,447.0"/><rect x="3" y="460" width="698" height="40" rx="8" fill="#ddd2ef" stroke="#4b2a8c" stroke-width="2"/><g class="rv dit" data-s="3"><text x="97.8" y="487" class="big dt">multi-modal Diffusion Transformer</text></g><g class="rv lora" data-s="3"><text x="409.6" y="487" class="big lt">(fine-tuned with LoRA)</text></g><path class="ln" pathLength="1" d="M476 500L476.0 519.0"/><polygon class="hd" points="476,530 470.5,519.0 481.5,519.0"/><image href="figs/method/edited.jpg" x="410" y="532" width="132" height="132" clip-path="inset(0 round 6px)"/><rect x="410" y="532" width="132" height="132" rx="6" fill="none" stroke="#5a9e4b" stroke-width="3"/><text x="556" y="594" text-anchor="start" class="b big">Edited</text><text x="556" y="616" text-anchor="start" class="b big">image</text></g>
+        </svg>
+        <svg class="mfig mfigp" viewBox="0 0 360 448" aria-hidden="true">
+          <g class="rv" data-s="0"><rect x="1" y="1" width="358" height="33" rx="7" fill="rgba(255,255,255,.75)" stroke="#a9a2b3" stroke-width="1.3"/><text x="180" y="23" text-anchor="middle" class="pr">“Open the microwave door by 30 degrees more”</text><image href="figs/method/ref.jpg" x="26" y="160" width="76" height="76" clip-path="inset(0 round 4px)"/><text x="64" y="251" text-anchor="middle" class="">Reference</text><text x="64" y="265" text-anchor="middle" class="">image</text></g>
+          <g class="rv l1" data-s="0"><path class="ln" pathLength="1" d="M64 158L64 83L101 83"/><polygon class="hd" points="107,83 101,87 101,79"/><path class="ln" pathLength="1" d="M85 34L85 75"/><polygon class="hd" points="85,81 81,75 89,75"/><text x="59" y="120" text-anchor="end" class="sm">coding</text><text x="59" y="133" text-anchor="end" class="sm">agent</text><rect x="108" y="57" width="82" height="52" rx="6" fill="#fdf0cc" stroke="#c9a136" stroke-width="1.3"/><text x="149" y="73" text-anchor="middle" class="">Blender code</text><text x="149" y="87" text-anchor="middle" class="">for <tspan class="b">reference</tspan></text><text x="143" y="101" text-anchor="middle" class=""><tspan class="b">scene</tspan></text><image href="figs/method/blender.jpg" x="163" y="90" width="19" height="16"/></g>
+          <g class="rv l2" data-s="0"><path class="ln" pathLength="1" d="M149 109L149 152"/><polygon class="hd" points="149,158 145,152 153,152"/><text x="155" y="138" text-anchor="start" class="">render</text><image href="figs/method/scratch_ref.jpg" x="111" y="160" width="76" height="76" filter="url(#white2alpha)"/><rect x="111" y="160" width="76" height="76" rx="4" fill="none" stroke="rgba(34,29,43,.45)"/><text x="149" y="251" text-anchor="middle" class="">Reference</text><text x="149" y="265" text-anchor="middle" class=""><tspan class="i">scratchpad</tspan></text></g>
+          <g class="rv" data-s="1"><path class="ln" pathLength="1" d="M190 83L271 83"/><polygon class="hd" points="277,83 271,87 271,79"/><path class="ln" pathLength="1" d="M234 34L234 75"/><polygon class="hd" points="234,81 230,75 238,75"/><text x="234" y="100" text-anchor="middle" class="">transformation</text><rect x="278" y="57" width="82" height="52" rx="6" fill="#fdf0cc" stroke="#c9a136" stroke-width="1.3"/><text x="319" y="73" text-anchor="middle" class="">Blender code</text><text x="319" y="87" text-anchor="middle" class="">for <tspan class="b">edited</tspan></text><text x="313" y="101" text-anchor="middle" class=""><tspan class="b">scene</tspan></text><image href="figs/method/blender.jpg" x="333" y="90" width="19" height="16"/></g>
+          <g class="rv l1" data-s="1"><path class="ln" pathLength="1" d="M319 109L319 152"/><polygon class="hd" points="319,158 315,152 323,152"/><text x="325" y="138" text-anchor="start" class="">render</text><image href="figs/method/scratch_edit.jpg" x="281" y="160" width="76" height="76" filter="url(#white2alpha)"/><rect x="281" y="160" width="76" height="76" rx="4" fill="none" stroke="rgba(34,29,43,.45)"/><text x="319" y="251" text-anchor="middle" class="">Edited</text><text x="319" y="265" text-anchor="middle" class=""><tspan class="i">scratchpad</tspan></text></g>
+          <g class="rv" data-s="2"><path class="ln" pathLength="1" d="M10 34L10 285"/><polygon class="hd" points="10,291 6,285 14,285"/><image href="figs/method/noisy.jpg" x="196" y="160" width="76" height="76" clip-path="inset(0 round 4px)"/><text x="234" y="251" text-anchor="middle" class="">Noisy</text><text x="234" y="265" text-anchor="middle" class="">generation</text><path class="ln" pathLength="1" d="M64 272L64 285"/><polygon class="hd" points="64,291 60,285 68,285"/><path class="ln" pathLength="1" d="M149 272L149 285"/><polygon class="hd" points="149,291 145,285 153,285"/><path class="ln" pathLength="1" d="M234 272L234 285"/><polygon class="hd" points="234,291 230,285 238,285"/><path class="ln" pathLength="1" d="M319 272L319 285"/><polygon class="hd" points="319,291 315,285 323,285"/><rect x="1" y="293" width="358" height="44" rx="7" fill="#ddd2ef" stroke="#4b2a8c" stroke-width="1.5"/><g class="rv dit" data-s="3"><text x="180" y="312" text-anchor="middle" class="big">multi-modal Diffusion Transformer</text></g><g class="rv lora" data-s="3"><text x="180" y="329" text-anchor="middle" class="big">(fine-tuned with LoRA)</text></g><path class="ln" pathLength="1" d="M234 337L234 350"/><polygon class="hd" points="234,356 230,350 238,350"/><image href="figs/method/edited.jpg" x="190" y="358" width="88" height="88" clip-path="inset(0 round 4px)"/><rect x="190" y="358" width="88" height="88" rx="4" fill="none" stroke="#5a9e4b" stroke-width="2.5"/><text x="286" y="399" text-anchor="start" class="b big">Edited</text><text x="286" y="416" text-anchor="start" class="b big">image</text></g>
+        </svg>
+    </div>
+  </section>
+
+  <section class="wrap" id="data">
+    <h2>Training datasets</h2>
+    <div class="dsets">
+      <article class="dset">
+        <div class="dcard">
+          <figure class="cell"><div class="qf"><img src="datasets/objects3d_ref.jpg" alt="Reference image" loading="lazy"></div><figcaption>Reference image</figcaption></figure>
+          <figure class="cell"><div class="qf"><video class="dprim" src="datasets/objects3d.mp4" muted loop playsinline preload="metadata" aria-label="Animation of the scratchpad, from reference to edited"></video></div><figcaption>Scratchpad</figcaption></figure>
+          <figure class="cell"><div class="qf"><img src="datasets/objects3d_gt.jpg" alt="Ground truth edited image" loading="lazy"></div><figcaption>Ground truth</figcaption></figure>
+        </div>
+        <p><b>3D object editing.</b> 50,140 image pairs rendered from 3D assets: moving and rotating objects, and changing the camera viewpoint</p>
+      </article>
+      <article class="dset">
+        <div class="dcard">
+          <figure class="cell"><div class="qf"><img src="datasets/partnet_ref.jpg" alt="Reference image" loading="lazy"></div><figcaption>Reference image</figcaption></figure>
+          <figure class="cell"><div class="qf"><video class="dprim" src="datasets/partnet.mp4" muted loop playsinline preload="metadata" aria-label="Animation of the scratchpad, from reference to edited"></video></div><figcaption>Scratchpad</figcaption></figure>
+          <figure class="cell"><div class="qf"><img src="datasets/partnet_gt.jpg" alt="Ground truth edited image" loading="lazy"></div><figcaption>Ground truth</figcaption></figure>
+        </div>
+        <p><b>Part articulation.</b> 10K image pairs from PartNet-Mobility <a class="cite" href="#ref1" aria-label="Reference 1">[1]</a>: opening and closing hinged and sliding parts, across 41 object categories</p>
+      </article>
+      <article class="dset">
+        <div class="dcard">
+          <figure class="cell"><div class="qf"><img src="datasets/paintbench_ref.jpg" alt="Reference image" loading="lazy"></div><figcaption>Reference image</figcaption></figure>
+          <figure class="cell"><div class="qf"><video class="dprim" src="datasets/paintbench.mp4" muted loop playsinline preload="metadata" aria-label="Animation of the scratchpad, from reference to edited"></video></div><figcaption>Scratchpad</figcaption></figure>
+          <figure class="cell"><div class="qf"><img src="datasets/paintbench_gt.jpg" alt="Ground truth edited image" loading="lazy"></div><figcaption>Ground truth</figcaption></figure>
+        </div>
+        <p><b>2D edits.</b> 10K image pairs from the PaintBench <a class="cite" href="#ref2" aria-label="Reference 2">[2]</a> generator: geometric transformations and structural manipulations of circles, rectangles, triangles and lines</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap wide" id="examples">
+    <h2>Precise, open-set image editing</h2>
+    <ul class="pts">
+      <li>Generalizes to arbitrary structural editing tasks, despite being trained on limited set of tasks</li>
+    </ul>
+    <div class="gallery" id="gallery">
+      <div class="qgrid" role="group" aria-label="Choose an example">
+        <button type="button" class="qb" data-k="gears" data-p="Rotate the gear with the purple arrow by 40 degrees counter-clockwise, simulating the entire system of gears accordingly." aria-pressed="true"><img src="gallery/gears_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Gears</span></button>
+        <button type="button" class="qb" data-k="clock" data-p="Change the clock hands positions so that the time is 5 hours 37 minutes and the seconds hand is at 13 seconds." aria-pressed="false"><img src="gallery/clock_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Clock</span></button>
+        <button type="button" class="qb" data-k="oven" data-p="Rotate the camera horizontally about 20° towards the oven and open the oven door to 75°." aria-pressed="false"><img src="gallery/oven_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Oven</span></button>
+        <button type="button" class="qb" data-k="piano" data-p="Reposition the left hand so the pinky presses F♯, the middle finger presses A, and the thumb presses C♯." aria-pressed="false"><img src="gallery/piano_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Piano</span></button>
+        <button type="button" class="qb" data-k="squat25" data-p="The person is doing the squats exercise; change the angle between the thigh and shin to 25°." aria-pressed="false"><img src="gallery/squat25_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Squat 25°</span></button>
+        <button type="button" class="qb" data-k="squat150" data-p="The person is doing the squats exercise; change the angle between the thigh and shin to 150°." aria-pressed="false"><img src="gallery/squat150_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Squat 150°</span></button>
+        <button type="button" class="qb" data-k="guitar" data-p="Change the hand pose so that index finger is on the first string (from the top), middle finger on second string and ring finger on third string." aria-pressed="false"><img src="gallery/guitar_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Guitar</span></button>
+        <button type="button" class="qb" data-k="toycars" data-p="Rotate the black car by 30 degrees left-ward in its own frame, open its bonnet by 60 degrees, rotate the white car by 15 degrees right-ward in its own frame, and open its right-front door by 40 degrees." aria-pressed="false"><img src="gallery/toycars_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Toy cars</span></button>
+        <button type="button" class="qb" data-k="office" data-p="Rotate the chair 45° leftward about its vertical axis, and open the cabinet’s top, middle, and bottom drawers to 20%, 50%, and 100% of their travel, respectively." aria-pressed="false"><img src="gallery/office_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Office</span></button>
+        <button type="button" class="qb" data-k="trains" data-p="Move the red train to the second straight track before the split, the blue train onto the curved branch with its front near the intersection, and the bottom train forward to the red signal." aria-pressed="false"><img src="gallery/trains_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Trains</span></button>
+        <button type="button" class="qb" data-k="lego" data-p="Rotate the four-block Lego structure 75° counterclockwise while preserving the blocks’ arrangement and colors." aria-pressed="false"><img src="gallery/lego_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Lego</span></button>
+        <button type="button" class="qb" data-k="cake" data-p="Zoom in on the sink and cabinet; open the left cabinet door to 120°, place a cake with “CODE” candles." aria-pressed="false"><img src="gallery/cake_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Cabinet</span></button>
+        <button type="button" class="qb" data-k="suitcase1" data-p="Raise the suitcase handle to 30% capacity." aria-pressed="false"><img src="gallery/suitcase1_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Suitcase 1</span></button>
+        <button type="button" class="qb" data-k="suitcase2" data-p="Raise the camera elevation by 30° around the suitcase." aria-pressed="false"><img src="gallery/suitcase2_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Suitcase 2</span></button>
+        <button type="button" class="qb" data-k="suitcase3" data-p="Rotate the suitcase 40° counterclockwise on the ground." aria-pressed="false"><img src="gallery/suitcase3_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Suitcase 3</span></button>
+        <button type="button" class="qb" data-k="curtain" data-p="Pull the curtain towards the right so that it covers two-thirds of the window region." aria-pressed="false"><img src="gallery/curtain_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Curtain</span></button>
+        <button type="button" class="qb" data-k="chess" data-p="In the shown game of chess, move the white queen from d1 to a4, the white knight from g1 to h3, and the white knight from b1 to e4." aria-pressed="false"><img src="gallery/chess_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Chess</span></button>
+        <button type="button" class="qb" data-k="lamp" data-p="Rotate only the lamp head 45 degrees downward about its circular hinge at the end of the upper arm." aria-pressed="false"><img src="gallery/lamp_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Lamp</span></button>
+        <button type="button" class="qb" data-k="carrom" data-p="Move the yellow coin at the far-left of the board exactly between the pink coin and the black coin nearest to it." aria-pressed="false"><img src="gallery/carrom_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Carrom</span></button>
+        <button type="button" class="qb" data-k="mugs" data-p="Move the purple mug to the right, farther from the camera, and rotate it 120° clockwise viewed from above. Move the green mug to the left, farther from the camera, and rotate it 25° clockwise viewed from above." aria-pressed="false"><img src="gallery/mugs_ref.jpg" alt="" width="200" height="200" loading="lazy"><span>Two mugs</span></button>
+      </div>
+      <div class="qpanel">
+        <div class="qframes">
+          <figure class="cell"><div class="qf"><img class="qref" src="gallery/gears_in.jpg" alt="Reference image" loading="lazy"></div><figcaption>Reference image</figcaption></figure>
+          <figure class="cell"><div class="qf"><video class="qprim" src="gallery/gears.mp4" muted loop playsinline preload="metadata" aria-label="Animation of the primitives being edited"></video>
+            <button type="button" class="qpause" aria-label="Pause animation"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="pa" d="M7 5h4v14H7zM13 5h4v14h-4z"/><path class="pl" d="M8 5l11 7-11 7z"/></svg></button></div><figcaption>Scratchpad</figcaption></figure>
+          <figure class="cell"><div class="qf"><img class="qgen" src="gallery/gears_gen.jpg" alt="Generated image" loading="lazy"></div><figcaption>Generated image</figcaption></figure>
+        </div>
+        <p class="qprompt" aria-live="polite">“Rotate the gear with the purple arrow by 40 degrees counter-clockwise, simulating the entire system of gears accordingly.”</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="bibtex">
+    <h2>BibTeX</h2>
+    <pre class="bib">Coming soon</pre>
+  </section>
+
+  <section class="wrap" id="references">
+    <h2>References</h2>
+    <ol class="refs">
+      <li id="ref1"><b>PartNet-Mobility.</b> Xiang et al., “SAPIEN: A SimulAted Part-Based Interactive ENvironment”, CVPR 2020. <a href="https://sapien.ucsd.edu/" target="_blank" rel="noopener">Project page</a></li>
+      <li id="ref2"><b>PaintBench.</b> Xu et al., “PaintBench: Deterministic Evaluation of Precise Visual Editing”, arXiv 2026. <a href="https://paintbench.github.io/" target="_blank" rel="noopener">Project page</a></li>
+    </ol>
+  </section>
+
+  <footer class="wrap"></footer>
+</main>
+
+<script>
+(() => {
+  const cv = document.getElementById('bg');
+  const ctx = cv.getContext('2d');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, shapes = [];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  // Simple 3D wireframe solids: vertices + edges.
+  const S = {};
+  S.cube = { v: [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],
+             e: [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]] };
+  S.cuboid = { v: S.cube.v.map(([x,y,z]) => [x*1.6, y*0.7, z]), e: S.cube.e };
+  S.pyramid = { v: [[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1],[0,-1.2,0]],
+                e: [[0,1],[1,2],[2,3],[3,0],[0,4],[1,4],[2,4],[3,4]] };
+  S.tetra = { v: [[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]], e: [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]] };
+  S.octa = { v: [[1.3,0,0],[-1.3,0,0],[0,1.3,0],[0,-1.3,0],[0,0,1.3],[0,0,-1.3]],
+             e: [[0,2],[0,3],[0,4],[0,5],[1,2],[1,3],[1,4],[1,5],[2,4],[4,3],[3,5],[5,2]] };
+  S.prism = { v: [[-1.3,-0.8,-0.9],[-1.3,-0.8,0.9],[-1.3,0.9,0],[1.3,-0.8,-0.9],[1.3,-0.8,0.9],[1.3,0.9,0]],
+              e: [[0,1],[1,2],[2,0],[3,4],[4,5],[5,3],[0,3],[1,4],[2,5]] };
+  (() => { // cylinder
+    const n = 16, v = [], e = [];
+    for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; v.push([Math.cos(t), -1.1, Math.sin(t)], [Math.cos(t), 1.1, Math.sin(t)]); }
+    for (let i = 0; i < n; i++) { const a = 2*i, b = 2*((i+1)%n); e.push([a,b],[a+1,b+1]); if (i % 4 === 0) e.push([a,a+1]); }
+    S.cylinder = { v, e };
+  })();
+  const KINDS = ['cube','cube','cuboid','cuboid','pyramid','tetra','octa','prism','cylinder'];
+
+  // Light purple ↔ amber palette.
+  const PAL = [[150, 90, 210], [118, 56, 172], [200, 140, 220], [225, 165, 60], [240, 190, 90], [190, 120, 60]];
+  const make = () => {
+    const s = Math.min(W, H);
+    return {
+      kind: KINDS[(Math.random() * KINDS.length) | 0],
+      x: rnd(0, W), y: rnd(0, H),
+      vx: rnd(-12, 12), vy: rnd(-9, 9),
+      r: rnd(0.035, 0.08) * s + 16,
+      a: rnd(0, 6.28), b: rnd(0, 6.28), va: rnd(-.22, .22), vb: rnd(-.18, .18),
+      c1: PAL[(Math.random() * PAL.length) | 0], c2: PAL[(Math.random() * PAL.length) | 0],
+      alpha: rnd(.16, .32),
+    };
+  };
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(Math.max(9, Math.min(22, (W * H) / 60000)));
+    while (shapes.length < n) shapes.push(make());
+    shapes.length = n;
+  }
+
+  function draw(sh) {
+    const g = S[sh.kind], h = sh.r * 0.6;
+    const ca = Math.cos(sh.a), sa = Math.sin(sh.a), cb = Math.cos(sh.b), sb = Math.sin(sh.b);
+    const P = g.v.map(([x, y, z]) => {
+      x *= h; y *= h; z *= h;
+      const x2 = x * ca + z * sa, z2 = -x * sa + z * ca;
+      const y2 = y * cb - z2 * sb, z3 = y * sb + z2 * cb;
+      const f = 1 / (1 + z3 / (sh.r * 6));
+      return [sh.x + x2 * f, sh.y + y2 * f];
+    });
+    const grad = ctx.createLinearGradient(sh.x - sh.r, sh.y - sh.r, sh.x + sh.r, sh.y + sh.r);
+    grad.addColorStop(0, `rgb(${sh.c1})`); grad.addColorStop(1, `rgb(${sh.c2})`);
+    ctx.strokeStyle = grad; ctx.globalAlpha = sh.alpha;
+    ctx.beginPath();
+    for (const [i, j] of g.e) { ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]); }
+    ctx.stroke();
+  }
+
+  let last = performance.now(), raf = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const sh of shapes) {
+      if (!reduce.matches) {
+        sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.a += sh.va * dt; sh.b += sh.vb * dt;
+        const m = sh.r * 1.4;
+        if (sh.x < -m) sh.x = W + m; else if (sh.x > W + m) sh.x = -m;
+        if (sh.y < -m) sh.y = H + m; else if (sh.y > H + m) sh.y = -m;
+      }
+      draw(sh);
+    }
+    if (!reduce.matches && !document.hidden) raf = requestAnimationFrame(frame);
+  }
+  function start() { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); }
+
+  resize(); start();
+  window.addEventListener('resize', () => { resize(); start(); });
+  reduce.addEventListener('change', start);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
+})();
+</script>
+<script>
+// Play each video while it is on screen; pause it when scrolled away.
+(() => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const vids = document.querySelectorAll('video:not(.qprim):not(.dprim)');
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      const v = e.target;
+      if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+        if (!reduce.matches && !v.dataset.userPaused) v.play().catch(() => {});
+      } else if (!v.paused) { v.dataset.auto = '1'; v.pause(); }
+    }
+  }, { threshold: [0, 0.5] });
+  vids.forEach(v => {
+    v.muted = true;
+    v.addEventListener('pause', () => { if (v.dataset.auto) delete v.dataset.auto; else if (!v.ended) v.dataset.userPaused = '1'; });
+    v.addEventListener('play', () => { delete v.dataset.userPaused; });
+    io.observe(v);
+  });
+})();
+</script>
+<script>
+// Scroll-driven reveal for the pinned sections (motivation, method).
+document.querySelectorAll('.scrolly').forEach(sec => {
+  const stage = sec.querySelector('.stage');
+  const items = [...sec.querySelectorAll('.rv')];
+  const pinned = () => !window.matchMedia('(max-width: 820px), (max-height: 620px)').matches ||
+    (sec.id === 'method' && window.matchMedia('(max-width: 820px) and (min-height: 480px)').matches); // the method is pinned on phones too
+  const N = +(sec.dataset.steps || 5);
+  let io = null;
+  function update() {
+    if (!pinned()) return;
+    const r = sec.getBoundingClientRect();
+    const track = Math.max(1, sec.offsetHeight - stage.offsetHeight);
+    const p = Math.min(1, Math.max(0, -r.top / track));
+    const step = Math.min(N - 1, Math.floor(p * N));
+    stage.classList.toggle('s0', step === 0);
+    for (const el of items) {
+      el.classList.toggle('on', +el.dataset.s <= step);
+      el.classList.toggle('cur', +el.dataset.s === step);
+    }
+  }
+  function mode() {
+    if (io) { io.disconnect(); io = null; }
+    if (pinned()) { update(); return; }
+    stage.classList.remove('s0');
+    io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) e.target.classList.add('on'); }),
+      { rootMargin: '0px 0px -12% 0px' });
+    items.forEach(el => io.observe(el));
+  }
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', mode);
+  mode();
+});
+</script>
+<script>
+// Small reveal animations for every section after the motivation.
+(() => {
+  document.documentElement.classList.add('js');
+  const secs = [...document.querySelectorAll('#motivation ~ section.wrap')];
+  const sel = 'h2, pre.bib, .refs > li, ul.pts > li, .warn, .amb > .cell, .amb > .prompt, .gallery, .dset, :scope > figure';
+  const els = [];
+  secs.forEach(sec => {
+    sec.querySelectorAll(sel).forEach(el => { el.classList.add('sr'); els.push(el); });
+    // stagger siblings that share a parent
+    const groups = new Map();
+    sec.querySelectorAll('.sr').forEach(el => {
+      const g = groups.get(el.parentElement) || []; g.push(el); groups.set(el.parentElement, g);
+    });
+    groups.forEach(g => g.forEach((el, i) => el.style.setProperty('--d', (i * 0.12) + 's')));
+  });
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }), { rootMargin: '0px 0px -10% 0px', threshold: 0.05 });
+  els.forEach(el => io.observe(el));
+})();
+</script>
+<script>
+const HINT_ICON = '<svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="arr" d="M12 5v18M5 16l7 7 7-7"/><rect class="sq" x="6" y="8" width="12" height="12" rx="2" fill="currentColor"/></svg>';
+
+// Pinned sections: a "keep scrolling" hint; clicking it auto-scrolls to the end of that section only.
+document.querySelectorAll('.scrolly').forEach(sec => {
+  const N = +(sec.dataset.steps || 5);
+  const pace = (sec.dataset.pace || '').split(',').map(Number); // ms each step takes to appear; the next one follows immediately
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'hint';
+  b.innerHTML = HINT_ICON + '<span></span>';
+  sec.querySelector('.stage').append(b);
+  const label = b.querySelector('span');
+  let timer = 0, step = 0, width = innerWidth;
+  const click = window.matchMedia('(pointer: coarse)').matches ? 'tap' : 'click';
+  const stage = sec.querySelector('.stage');
+  const top = () => sec.getBoundingClientRect().top + scrollY, track = () => sec.offsetHeight - stage.offsetHeight;
+  function paint() {
+    b.classList.toggle('auto', !!timer);
+    label.innerHTML = timer ? `Auto-scrolling <small>${click} to stop</small>` : `Keep scrolling <small>or ${click} to auto-scroll</small>`;
+  }
+  function update() {
+    const p = (scrollY - top()) / track();
+    b.classList.toggle('show', p > -0.02 && p < (timer ? .995 : (N - 1) / N)); // hidden once everything is revealed
+  }
+  function stop() { if (timer) { clearTimeout(timer); timer = 0; paint(); update(); } }
+  function next() {
+    step++;
+    const done = step >= N - 1; // last step: go to the end of the section, so the reader's next scroll moves on
+    scrollTo({ top: Math.round(top() + (done ? track() : step * track() / N + 2)), behavior: 'instant' });
+    if (done) stop(); else timer = setTimeout(next, pace[step] || 750);
+  }
+  b.addEventListener('click', () => {
+    if (timer) { stop(); return; }
+    step = Math.max(0, Math.floor((scrollY - top()) / track() * N));
+    next(); paint(); update();
+  });
+  const user = e => { if (!b.contains(e.target)) stop(); }; // any input from the reader takes over
+  addEventListener('wheel', stop, { passive: true });
+  ['touchstart', 'pointerdown', 'keydown'].forEach(t => addEventListener(t, user, { passive: true }));
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; stop(); } update(); }); // a phone's address bar only changes the height
+  paint(); update();
+});
+
+// Top bar: visible whenever the page title is not.
+new IntersectionObserver(es => document.getElementById('bar').classList.toggle('show', !es[es.length - 1].isIntersecting)).observe(document.querySelector('h1'));
+
+// Landing page: a "scroll down" hint. The first scroll, a click, or 1 s without input
+// glides to the first section, where the gears example appears by itself.
+(() => {
+  const sec = document.getElementById('motivation'), N = +(sec.dataset.steps || 5);
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)'), flow = window.matchMedia('(max-width: 820px), (max-height: 620px)');
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'hint land'; b.innerHTML = HINT_ICON + '<span>Scroll down</span>';
+  document.body.append(b);
+  const top = () => sec.getBoundingClientRect().top + scrollY, track = () => sec.offsetHeight - innerHeight;
+  let raf = 0, idle = 0, wait = 0, used = false, touched = false, lead = !calm.matches;
+  const target = () => { // phones: the section is not pinned, so go just far enough to see the gears
+    if (!flow.matches) return top();
+    const c = sec.querySelector('.col').getBoundingClientRect();
+    return Math.max(top(), scrollY + Math.min(c.top - 20, c.bottom + 24 - innerHeight));
+  };
+  const jump = y => scrollTo({ top: y, behavior: 'instant' });
+  const gears = () => jump(Math.round(top() + track() / N + 2));
+  function update() {
+    b.classList.toggle('show', !raf && scrollY < Math.min(60, top() / 2));
+    if (lead && !flow.matches && scrollY >= top() + track() / N) lead = false;
+    sec.classList.toggle('lead', lead && !flow.matches);
+    clearTimeout(idle);
+    if (lead && !raf && !flow.matches && scrollY >= top() - 2) idle = setTimeout(gears, 600); // title is up: bring in the gears
+  }
+  function cancel() { if (raf) { cancelAnimationFrame(raf); raf = 0; update(); } }
+  function glide() {
+    used = true; clearTimeout(wait);
+    if (calm.matches) { jump(target()); return; }
+    const from = scrollY, start = performance.now(), ms = 900;
+    const tick = now => {
+      const t = Math.min(1, Math.max(0, (now - start) / ms)), e = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+      jump(from + (target() - from) * e);
+      raf = t < 1 ? requestAnimationFrame(tick) : 0;
+      if (!raf) update();
+    };
+    raf = requestAnimationFrame(tick); update();
+  }
+  const first = () => !used && lead && !flow.matches && scrollY < top() - 2;
+  b.addEventListener('click', () => { if (!raf) glide(); });
+  addEventListener('wheel', e => {
+    if (e.ctrlKey) return; // zooming
+    if (e.deltaY < 0) { cancel(); clearTimeout(idle); return; }
+    if (raf) e.preventDefault(); else if (e.deltaY > 0 && first()) { e.preventDefault(); glide(); }
+  }, { passive: false });
+  addEventListener('keydown', e => {
+    if (b.contains(e.target)) return;
+    if (['ArrowDown', 'PageDown', ' '].includes(e.key) && (raf || (first() && e.target === document.body))) { e.preventDefault(); if (!raf) glide(); } else cancel();
+  });
+  addEventListener('touchstart', e => { if (!b.contains(e.target)) cancel(); }, { passive: true });
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  update();
+
+  // Nobody has scrolled or touched anything 1 s after loading: start by itself (counted while the tab is visible).
+  function arm() {
+    clearTimeout(wait);
+    if (document.hidden || used || touched || calm.matches) return;
+    wait = setTimeout(() => { if (!used && !raf && scrollY < 5) glide(); }, 1000);
+  }
+  const disarm = e => { if (!b.contains(e.target)) { touched = true; clearTimeout(wait); } };
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(t => addEventListener(t, disarm, { passive: true }));
+  document.addEventListener('visibilitychange', arm);
+  if (document.readyState === 'complete') arm(); else addEventListener('load', arm);
+})();
+
+// Training dataset cards: loop the scratchpads while visible; reduced motion shows the edited state and plays on click.
+(() => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting && !reduce.matches && !e.target.dataset.off) e.target.play().catch(() => {}); else e.target.pause();
+  }), { threshold: .25 });
+  document.querySelectorAll('.dprim').forEach(v => {
+    const still = () => { if (reduce.matches) v.currentTime = 3.3; };
+    v.muted = true;
+    v.addEventListener('loadedmetadata', still); if (v.readyState > 0) still();
+    v.addEventListener('click', () => { if (v.paused) { delete v.dataset.off; v.play().catch(() => {}); } else { v.dataset.off = '1'; v.pause(); } });
+    io.observe(v);
+  });
+})();
+
+// Qualitative gallery: loop the primitive animation; show the generated image once the first pass completes.
+(() => {
+  const g = document.getElementById('gallery'), DONE = 3.0; // s at which the primitives reach the edited state
+  const v = g.querySelector('.qprim'), gen = g.querySelector('.qgen'), prompt = g.querySelector('.qprompt');
+  const pause = g.querySelector('.qpause'), btns = [...g.querySelectorAll('.qb')];
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let visible = false, stopped = reduce.matches;
+  const reveal = () => gen.classList.add('on');
+  function sync() {
+    pause.classList.toggle('off', stopped);
+    pause.setAttribute('aria-label', stopped ? 'Play animation' : 'Pause animation');
+    if (visible && !stopped) v.play().catch(() => {}); else v.pause();
+  }
+  function still() { if (reduce.matches && stopped) { v.currentTime = DONE + .3; reveal(); } } // reduced motion: edited state
+  v.muted = true;
+  v.addEventListener('timeupdate', () => { if (v.currentTime >= DONE) reveal(); });
+  v.addEventListener('loadedmetadata', still);
+  v.addEventListener('error', reveal);
+  if (v.readyState > 0) still();
+  if (v.error) reveal();
+  btns.forEach(b => b.addEventListener('click', () => {
+    btns.forEach(x => x.setAttribute('aria-pressed', x === b));
+    gen.classList.remove('on');
+    g.querySelector('.qref').src = `gallery/${b.dataset.k}_in.jpg`;
+    gen.src = `gallery/${b.dataset.k}_gen.jpg`;
+    prompt.textContent = `“${b.dataset.p}”`;
+    v.src = `gallery/${b.dataset.k}.mp4`;
+    stopped = reduce.matches;
+    sync();
+  }));
+  pause.addEventListener('click', () => { stopped = !stopped; sync(); });
+  new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; sync(); }, { threshold: .25 }).observe(v);
+})();
+</script>
+</body>
+</html>
